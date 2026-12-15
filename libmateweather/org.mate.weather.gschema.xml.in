@@ -171,7 +171,7 @@
       <summary>Url for the radar map</summary>
       <description>The custom url from where to retrieve a radar map.</description>
     </key>
-  
+
     <key name="location-method" type="s">
       <default>'station'</default>
       <summary>Weather location method</summary>
