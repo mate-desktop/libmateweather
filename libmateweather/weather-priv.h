@@ -196,7 +196,7 @@ gboolean coordinate_parse (WeatherInfo *info,
 gboolean coordinate_start_open (WeatherInfo *info);
 
 
-void coordinate_configure_cache (SoupSession *session);
+
 
 
 void coordinate_abort (WeatherInfo *info);

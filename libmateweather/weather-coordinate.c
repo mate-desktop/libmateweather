@@ -199,8 +199,17 @@ coordinate_complete (CoordinateRequest *request,
     g_byte_array_unref (request->body);
     g_free (request);
 
-    if (info)
-        request_done (info, success);
+    if (info) {
+        GError *error = NULL;
+
+        if (!success)
+            error = g_error_new_literal (
+                G_IO_ERROR, G_IO_ERROR_FAILED,
+                "Coordinate weather request failed");
+
+        request_done (info, error);
+        g_clear_error (&error);
+    }
 }
 
 static gboolean coordinate_cache_load (
@@ -218,11 +227,11 @@ coordinate_save_response (CoordinateRequest *request)
     SoupMessageHeaders *headers;
     const gchar *expires_header;
     const gchar *modified;
-    SoupDate *date;
+    GDateTime *date;
     gchar *url;
     gint64 expires;
 
-    headers = request->message->response_headers;
+    headers = soup_message_get_response_headers (request->message);
 
     expires_header = soup_message_headers_get_one (
         headers, "Expires");
@@ -230,19 +239,18 @@ coordinate_save_response (CoordinateRequest *request)
     if (!expires_header)
         return;
 
-    date = soup_date_new_from_string (expires_header);
+    date = soup_date_time_new_from_http_string (expires_header);
 
     if (!date)
         return;
 
-    expires = soup_date_to_time_t (date);
-    soup_date_free (date);
+    expires = g_date_time_to_unix (date);
+    g_date_time_unref (date);
 
     modified = soup_message_headers_get_one (
         headers, "Last-Modified");
 
-    url = soup_uri_to_string (
-        soup_message_get_uri (request->message), FALSE);
+    url = g_uri_to_string (soup_message_get_uri (request->message));
 
     coordinate_cache_store (
         url,
@@ -346,7 +354,7 @@ coordinate_finish (GObject *source,
         SOUP_SESSION (source), result, &error);
 
     if (request->info && request->cached_body &&
-        request->message->status_code == SOUP_STATUS_NOT_MODIFIED) {
+        soup_message_get_status (request->message) == SOUP_STATUS_NOT_MODIFIED) {
         gsize length;
         const gchar *body = g_bytes_get_data (
             request->cached_body, &length);
@@ -368,10 +376,8 @@ coordinate_finish (GObject *source,
 
     if (!request->stream || !request->info ||
         !SOUP_STATUS_IS_SUCCESSFUL (
-            request->message->status_code)) {
-        gboolean network_error = error != NULL ||
-            SOUP_STATUS_IS_TRANSPORT_ERROR (
-                request->message->status_code);
+            soup_message_get_status (request->message))) {
+        gboolean network_error = error != NULL;
 
         g_clear_error (&error);
         coordinate_complete (request, FALSE, network_error);
@@ -423,7 +429,7 @@ coordinate_start_open (WeatherInfo *info)
         return FALSE;
 
     soup_message_headers_replace (
-        msg->request_headers,
+        soup_message_get_request_headers (msg),
         "User-Agent",
         "MATE-Weather-development-test/0.1");
 
@@ -444,8 +450,7 @@ coordinate_start_open (WeatherInfo *info)
     gint64 expires = 0;
     gchar *modified = NULL;
 
-    request->url = soup_uri_to_string (
-        soup_message_get_uri (msg), FALSE);
+    request->url = g_uri_to_string (soup_message_get_uri (msg));
 
     if (coordinate_cache_load (
             request->url, &request->cached_body,
@@ -465,18 +470,18 @@ coordinate_start_open (WeatherInfo *info)
             g_idle_add (coordinate_use_cached, request);
             return TRUE;
         } else if (modified) {
-            SoupDate *date = soup_date_new_from_string (modified);
+            GDateTime *date = soup_date_time_new_from_http_string (modified);
 
             if (date) {
-                gchar *header = soup_date_to_string (
+                gchar *header = soup_date_time_to_string (
                     date, SOUP_DATE_HTTP);
 
                 soup_message_headers_replace (
-                    msg->request_headers,
+                    soup_message_get_request_headers (msg),
                     "If-Modified-Since", header);
 
                 g_free (header);
-                soup_date_free (date);
+                g_date_time_unref (date);
             }
         }
     }
@@ -484,43 +489,12 @@ coordinate_start_open (WeatherInfo *info)
     g_free (modified);
 
     soup_session_send_async (
-        info->session, msg, request->cancellable,
+        info->session, msg, G_PRIORITY_DEFAULT, request->cancellable,
         coordinate_finish, request);
 
     return TRUE;
 }
 
-void
-coordinate_configure_cache (SoupSession *session)
-{
-    SoupCache *cache;
-    gchar *directory;
-
-    g_return_if_fail (SOUP_IS_SESSION (session));
-
-    if (soup_session_get_feature (session, SOUP_TYPE_CACHE))
-        return;
-
-    directory = g_build_filename (
-        g_get_user_cache_dir (),
-        "mateweather", "coordinate", NULL);
-
-    if (g_mkdir_with_parents (directory, 0700) != 0) {
-        g_warning ("Unable to create weather cache directory");
-        g_free (directory);
-        return;
-    }
-
-    cache = soup_cache_new (directory, SOUP_CACHE_SINGLE_USER);
-    soup_cache_set_max_size (cache, 8 * 1024 * 1024);
-    soup_session_add_feature (
-        session, SOUP_SESSION_FEATURE (cache));
-
-    soup_cache_load (cache);
-
-    g_object_unref (cache);
-    g_free (directory);
-}
 
 
 
