@@ -135,6 +135,14 @@ WeatherInfo *	_weather_info_fill			(WeatherInfo *info,
 							 const WeatherPrefs *prefs,
 							 WeatherInfoFunc cb,
 							 gpointer data);
+WeatherInfo *weather_info_new_coordinate (
+    WeatherLocation *location,
+    const WeatherPrefs *prefs,
+    WeatherInfoFunc cb,
+    gpointer data);
+
+gboolean weather_info_is_coordinate (WeatherInfo *info);
+
 #define	weather_info_new(location, prefs, cb, data) _weather_info_fill (NULL, (location), (prefs), (cb), (data))
 #define	weather_info_update(info, prefs, cb, data) _weather_info_fill ((info), NULL, (prefs), (cb), (data))
 

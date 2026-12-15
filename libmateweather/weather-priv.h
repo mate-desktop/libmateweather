@@ -100,6 +100,9 @@ struct _WeatherInfo {
     gchar *radar_url;
     GdkPixbufAnimation *radar;
     SoupSession *session;
+    gpointer coordinate_request;
+    gboolean coordinate_mode;
+
     gint requests_pending;
 
     WeatherInfoFunc finish_cb;
@@ -183,6 +186,20 @@ gboolean	calc_moon		(WeatherInfo *info);
 gboolean	calc_moon_phases	(WeatherInfo *info, time_t *phases);
 
 void		free_forecast_list	(WeatherInfo *info);
+
+
+gboolean coordinate_parse (WeatherInfo *info,
+                           const gchar *body,
+                           gssize length);
+
+
+gboolean coordinate_start_open (WeatherInfo *info);
+
+
+void coordinate_configure_cache (SoupSession *session);
+
+
+void coordinate_abort (WeatherInfo *info);
 
 #endif /* __WEATHER_PRIV_H_ */
 

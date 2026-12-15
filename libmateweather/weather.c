@@ -476,22 +476,26 @@ calc_apparent (WeatherInfo *info)
     return apparent;
 }
 
-WeatherInfo *
-_weather_info_fill (WeatherInfo *info,
+static WeatherInfo *
+weather_info_fill_internal (WeatherInfo *info,
 		    WeatherLocation *location,
 		    const WeatherPrefs *prefs,
 		    WeatherInfoFunc cb,
-		    gpointer data)
+		    gpointer data, gboolean coordinate_mode)
 {
     g_return_val_if_fail (((info == NULL) && (location != NULL)) || \
 			  ((info != NULL) && (location == NULL)), NULL);
     g_return_val_if_fail (prefs != NULL, NULL);
+
+    if (info && !requests_init (info))
+        return NULL;
 
     /* FIXME: i'm not sure this works as intended anymore */
     if (!info) {
     	info = g_new0 (WeatherInfo, 1);
     	info->requests_pending = 0;
     	info->location = weather_location_clone (location);
+        info->coordinate_mode = coordinate_mode;
     } else {
         location = info->location;
 	if (info->forecast)
@@ -554,6 +558,17 @@ _weather_info_fill (WeatherInfo *info,
         info->session = soup_session_new ();
     }
 
+    if (info->coordinate_mode) {
+        if (!coordinate_start_open (info)) {
+            info->valid = FALSE;
+            if (location != info->location)
+                weather_info_free (info);
+            return NULL;
+        }
+
+        return info;
+    }
+
     metar_start_open (info);
     iwin_start_open (info);
 
@@ -564,10 +579,45 @@ _weather_info_fill (WeatherInfo *info,
     return info;
 }
 
+WeatherInfo *
+_weather_info_fill (WeatherInfo *info,
+                    WeatherLocation *location,
+                    const WeatherPrefs *prefs,
+                    WeatherInfoFunc cb,
+                    gpointer data)
+{
+    return weather_info_fill_internal (
+        info, location, prefs, cb, data, FALSE);
+}
+
+WeatherInfo *
+weather_info_new_coordinate (WeatherLocation *location,
+                             const WeatherPrefs *prefs,
+                             WeatherInfoFunc cb,
+                             gpointer data)
+{
+    g_return_val_if_fail (location != NULL, NULL);
+    g_return_val_if_fail (location->latlon_valid, NULL);
+    g_return_val_if_fail (cb != NULL, NULL);
+
+    return weather_info_fill_internal (
+        NULL, location, prefs, cb, data, TRUE);
+}
+
+gboolean
+weather_info_is_coordinate (WeatherInfo *info)
+{
+    g_return_val_if_fail (info != NULL, FALSE);
+    return info->coordinate_mode;
+}
+
+
 void
 weather_info_abort (WeatherInfo *info)
 {
     g_return_if_fail (info != NULL);
+
+    coordinate_abort (info);
 
     if (info->session) {
 	soup_session_abort (info->session);
@@ -586,6 +636,14 @@ weather_info_clone (const WeatherInfo *info)
 
     /* move everything */
     memmove (clone, info, sizeof (WeatherInfo));
+
+    /* A clone is a data snapshot, not an active request. */
+    clone->session = NULL;
+    clone->coordinate_request = NULL;
+    clone->requests_pending = 0;
+    clone->finish_cb = NULL;
+    clone->cb_data = NULL;
+
 
     /* special moves */
     clone->location = weather_location_clone (info->location);

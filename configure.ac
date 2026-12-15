@@ -48,6 +48,9 @@ AM_CONDITIONAL(USE_ONE_BIG_XML, test "x$enable_big_xml" = "xyes")
 MATE_COMPILE_WARNINGS
 
 dnl -- Check for GTK+ (required) ------------------------------------------
+PKG_CHECK_MODULES([SQLITE], [sqlite3 >= 3.8.0])
+PKG_CHECK_MODULES([JSON_GLIB], [json-glib-1.0 >= 1.0])
+
 PKG_CHECK_MODULES(GTK, gtk+-3.0 >= $GTK_REQUIRED)
 
 dnl -- Check for libxml (required) ------------------------------------------
