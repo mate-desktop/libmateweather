@@ -26,7 +26,7 @@ noinst_HEADERS = weather-priv.h
 
 libmateweather_la_SOURCES = \
 	weather.c weather.h weather-priv.h \
-	weather-metar.c weather-iwin.c weather-met.c \
+	weather-geodata.c weather-geodata.h weather-coordinate.c weather-metar.c weather-iwin.c weather-met.c \
 	weather-bom.c weather-wx.c \
 	weather-sun.c weather-moon.c \
 	mateweather-enum-types.c \
@@ -41,7 +41,7 @@ libmateweather_la_SOURCES = \
 libmateweather_la_CPPFLAGS = \
 	$(AM_CPPFLAGS)			\
 	$(LIBXML_CFLAGS)		\
-	$(LIBSOUP_CFLAGS)		\
+	$(SQLITE_CFLAGS) $(JSON_GLIB_CFLAGS) $(LIBSOUP_CFLAGS)		\
 	$(GIO_CFLAGS)			\
 	-DG_LOG_DOMAIN=\"MateWeather\"	\
 	-DMATELOCALEDIR=\""$(datadir)/locale"\" \
@@ -51,7 +51,7 @@ libmateweather_la_LIBADD = \
 	-lm		\
 	$(GTK_LIBS)	\
 	$(LIBXML_LIBS)	\
-	$(LIBSOUP_LIBS)	\
+	$(SQLITE_LIBS) $(JSON_GLIB_LIBS) $(LIBSOUP_LIBS)	\
 	$(GIO_LIBS) \
 	$(REGEX_LIBS)
 
@@ -102,3 +102,6 @@ EXTRA_DIST = mateweather.pc.in mateweather-uninstalled.pc.in $(gsettingsschema_i
 CLEANFILES = $(noinst_PROGRAMS) $(BUILT_SOURCES) $(gsettings_SCHEMAS) *.gschema.valid
 
 -include $(top_srcdir)/git.mk
+
+geodataheadersdir = $(includedir)/libmateweather
+geodataheaders_HEADERS = weather-geodata.h

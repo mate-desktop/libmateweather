@@ -171,5 +171,24 @@
       <summary>Url for the radar map</summary>
       <description>The custom url from where to retrieve a radar map.</description>
     </key>
-  </schema>
+
+    <key name="location-method" type="s">
+      <default>'station'</default>
+      <summary>Weather location method</summary>
+    </key>
+    <key name="latitude" type="d">
+      <default>0.0</default>
+      <range min="-90.0" max="90.0"/>
+      <summary>Latitude in decimal degrees</summary>
+    </key>
+    <key name="longitude" type="d">
+      <default>0.0</default>
+      <range min="-180.0" max="180.0"/>
+      <summary>Longitude in decimal degrees</summary>
+    </key>
+    <key name="coordinate-name" type="s">
+      <default>''</default>
+      <summary>Coordinate location name</summary>
+    </key>
+</schema>
 </schemalist>
