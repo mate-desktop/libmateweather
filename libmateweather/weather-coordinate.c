@@ -82,12 +82,54 @@ coordinate_parse (WeatherInfo *info, const gchar *body,
     if (!json_array_get_length (series))
         goto done;
 
-    node = json_array_get_element (series, 0);
+    gint64 now = g_get_real_time () / G_USEC_PER_SEC;
+    gint64 best_distance = G_MAXINT64;
+    gint64 selected_time = 0;
 
-    if (!JSON_NODE_HOLDS_OBJECT (node))
+    point = NULL;
+
+    for (guint i = 0; i < json_array_get_length (series); i++) {
+        JsonNode *entry = json_array_get_element (series, i);
+        JsonObject *candidate;
+        JsonNode *stamp;
+        GDateTime *dt;
+        gint64 timestamp, distance;
+
+        if (!JSON_NODE_HOLDS_OBJECT (entry))
+            continue;
+
+        candidate = json_node_get_object (entry);
+
+        if (!json_object_has_member (candidate, "time"))
+            continue;
+
+        stamp = json_object_get_member (candidate, "time");
+
+        if (!JSON_NODE_HOLDS_VALUE (stamp) ||
+            json_node_get_value_type (stamp) != G_TYPE_STRING)
+            continue;
+
+        dt = g_date_time_new_from_iso8601 (
+            json_node_get_string (stamp), NULL);
+
+        if (!dt)
+            continue;
+
+        timestamp = g_date_time_to_unix (dt);
+        g_date_time_unref (dt);
+
+        distance = timestamp >= now
+            ? timestamp - now : now - timestamp;
+
+        if (distance < best_distance) {
+            best_distance = distance;
+            selected_time = timestamp;
+            point = candidate;
+        }
+    }
+
+    if (!point || best_distance > 3 * 60 * 60)
         goto done;
-
-    point = json_node_get_object (node);
     data = read_object (point, "data");
     instant = read_object (data, "instant");
     details = read_object (instant, "details");
@@ -146,20 +188,7 @@ coordinate_parse (WeatherInfo *info, const gchar *body,
             info->sky = SKY_OVERCAST;
     }
 
-    if (json_object_has_member (point, "time")) {
-        JsonNode *stamp = json_object_get_member (point, "time");
-
-        if (JSON_NODE_HOLDS_VALUE (stamp) &&
-            json_node_get_value_type (stamp) == G_TYPE_STRING) {
-            GDateTime *dt = g_date_time_new_from_iso8601 (
-                json_node_get_string (stamp), NULL);
-
-            if (dt) {
-                info->update = g_date_time_to_unix (dt);
-                g_date_time_unref (dt);
-            }
-        }
-    }
+    info->update = selected_time;
 
     success = TRUE;
 
@@ -236,16 +265,20 @@ coordinate_save_response (CoordinateRequest *request)
     expires_header = soup_message_headers_get_one (
         headers, "Expires");
 
-    if (!expires_header)
-        return;
+    /* Use a conservative three-hour minimum worldwide.
+     * Always honour a later server-provided expiration.
+     */
+    expires = g_get_real_time () / G_USEC_PER_SEC
+        + 3 * 60 * 60;
 
-    date = soup_date_time_new_from_http_string (expires_header);
+    date = expires_header
+        ? soup_date_time_new_from_http_string (expires_header)
+        : NULL;
 
-    if (!date)
-        return;
-
-    expires = g_date_time_to_unix (date);
-    g_date_time_unref (date);
+    if (date) {
+        expires = MAX (expires, g_date_time_to_unix (date));
+        g_date_time_unref (date);
+    }
 
     modified = soup_message_headers_get_one (
         headers, "Last-Modified");
@@ -431,7 +464,7 @@ coordinate_start_open (WeatherInfo *info)
     soup_message_headers_replace (
         soup_message_get_request_headers (msg),
         "User-Agent",
-        "MATE-Weather-development-test/0.1");
+        "MATE-Weather/" VERSION " (https://github.com/mate-desktop/libmateweather)");
 
     info->valid = FALSE;
     info->network_error = FALSE;

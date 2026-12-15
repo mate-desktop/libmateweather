@@ -83,30 +83,6 @@ with db:
 
 assert db.execute("PRAGMA quick_check").fetchone()[0] == "ok"
 
-print("\nRice city results:")
-
-for row in db.execute("""
-    SELECT name, region, country
-    FROM location_search
-    WHERE search_name = 'rice'
-      AND country_code = 'US'
-    ORDER BY population DESC
-    LIMIT 10
-"""):
-    print(", ".join(row))
-
-print("\nRice postal code results:")
-
-for row in db.execute("""
-    SELECT DISTINCT p.name, p.region, c.name, p.postal_code
-    FROM postal_codes p
-    JOIN countries c ON c.code = p.country
-    WHERE p.search_code = '75155'
-      AND p.country = 'US'
-    LIMIT 5
-"""):
-    print(", ".join(row))
-
 db.close()
 
 print(f"\nDatabase size: "
