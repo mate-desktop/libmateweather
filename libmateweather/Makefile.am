@@ -70,6 +70,7 @@ test_sun_moon_CPPFLAGS = $(AM_CPPFLAGS) $(LIBSOUP_CFLAGS)
 test_sun_moon_LDADD = libmateweather.la $(GTK_LIBS) $(LIBM)
 
 test_libmateweather_SOURCES = test_libmateweather.c
+test_libmateweather_CPPFLAGS = $(AM_CPPFLAGS) $(LIBSOUP_CFLAGS)
 test_libmateweather_LDADD = libmateweather.la $(GTK_LIBS)
 
 AM_TESTS_ENVIRONMENT = \
