@@ -29,6 +29,7 @@
 #define MATEWEATHER_I_KNOW_THIS_IS_UNSTABLE
 #include "mateweather-location.h"
 #include "mateweather-timezone.h"
+#include "weather-priv.h"
 
 static GHashTable *validated_tzids;
 
@@ -90,6 +91,24 @@ test_timezones (void)
 }
 
 static void
+test_metar_wind (void)
+{
+    WeatherInfo info;
+    gchar variable[] = "201753Z VRB03KT 10SM CLR 20/10 A3000";
+    gchar north[] = "201753Z 36010KT 10SM CLR 20/10 A3000";
+
+    memset (&info, 0, sizeof (info));
+    metar_parse (variable, &info);
+    g_assert_cmpint (info.wind, ==, WIND_VARIABLE);
+    g_assert_cmpfloat (info.windspeed, ==, 3.0);
+
+    memset (&info, 0, sizeof (info));
+    metar_parse (north, &info);
+    g_assert_cmpint (info.wind, ==, WIND_N);
+    g_assert_cmpfloat (info.windspeed, ==, 10.0);
+}
+
+static void
 log_handler (const char *log_domain, GLogLevelFlags log_level, const char *message, gpointer user_data)
 {
 	g_test_message ("%s", message);
@@ -107,6 +126,7 @@ main (int argc, char *argv[])
 	g_log_set_handler (NULL, G_LOG_LEVEL_MESSAGE | G_LOG_LEVEL_INFO | G_LOG_LEVEL_DEBUG, log_handler, NULL);
 
 	g_test_add_func ("/weather/timezones", test_timezones);
+	g_test_add_func ("/weather/metar/wind", test_metar_wind);
 
 	return g_test_run ();
 }

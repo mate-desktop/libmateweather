@@ -112,7 +112,9 @@ metar_tok_wind (gchar *tokp, WeatherInfo *info)
     else
         info->windspeed = (WeatherWindSpeed)spd;
 
-    if ((349 <= dir) || (dir <= 11))
+    if (dir < 0)
+        info->wind = WIND_VARIABLE;
+    else if ((349 <= dir) || (dir <= 11))
         info->wind = WIND_N;
     else if ((12 <= dir) && (dir <= 33))
         info->wind = WIND_NNE;
